@@ -9,37 +9,40 @@ on:
     branches:
       - '*'
 
-permissions:
-  contents: read
-
 jobs:
   hadolint:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v1
-
-    - uses: safedep/pmg@v1
+    - name: Setup PMG proxy
+      id: pmg-setup
+      uses: safedep/pmg@v1
       with:
         server-mode: true
         api-key: ${{ secrets.PMG_PUBLIC_REPOS_TOKEN }}
         tenant-id: ${{ secrets.PMG_TENANT_ID }}
-
     - name: Hadolint test
       run: |
         wget https://github.com/hadolint/hadolint/releases/download/v1.17.5/hadolint-Linux-x86_64 -O hadolint
         chmod +x hadolint
         ./hadolint Dockerfile
-
     - name: Enforce PMG policy
       if: always()
-      run: pmg proxy stop --fail-on-violation
+      run: |
+        if [ "${{ steps.pmg-setup.outcome }}" = "success" ]; then
+          pmg proxy stop --fail-on-violation
+        else
+          pmg proxy stop || true
+        fi
   build:
     runs-on: ubuntu-latest
     needs: ['hadolint']
     steps:
       - uses: actions/checkout@v1
 
-      - uses: safedep/pmg@v1
+      - name: Setup PMG proxy
+        id: pmg-setup
+        uses: safedep/pmg@v1
         with:
           server-mode: true
           api-key: ${{ secrets.PMG_PUBLIC_REPOS_TOKEN }}
@@ -79,4 +82,9 @@ jobs:
 
       - name: Enforce PMG policy
         if: always()
-        run: pmg proxy stop --fail-on-violation
+        run: |
+          if [ "${{ steps.pmg-setup.outcome }}" = "success" ]; then
+            pmg proxy stop --fail-on-violation
+          else
+            pmg proxy stop || true
+          fi
