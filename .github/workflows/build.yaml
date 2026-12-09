@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches:
@@ -25,25 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Get Image Tags
-        id: get_tags
-        run: |
-          echo "Generating Tags for the Docker Image"
-          TEMP_BRANCH=""
-          if [ ${{ github.event_name }} != 'pull_request' ]; then
-            TEMP_BRANCH=`echo ${GITHUB_REF} | cut -c12-`
-          fi
-          if [ ${{ github.event_name }} == 'pull_request' ]; then
-            TEMP_BRANCH=${GITHUB_HEAD_REF}
-          fi
-
-          BRANCH_NAME=`echo $TEMP_BRANCH | tr -s ' ' | sed -e 's/\./_/g;s/\//_/g;s/-/_/g'`
-          if [ $BRANCH_NAME == "master" ]; then
-            echo ::set-output name=name::$GITHUB_REPOSITORY:$BRANCH_NAME-$GITHUB_SHA, $GITHUB_REPOSITORY:$BRANCH_NAME, $GITHUB_REPOSITORY:latest
-          else
-            echo ::set-output name=name::$GITHUB_REPOSITORY:$BRANCH_NAME-$GITHUB_SHA, $GITHUB_REPOSITORY:$BRANCH_NAME
-          fi
+      # Images are published only by a push to master, under a tag that carries
+      # the commit SHA. Branch and pull request builds are built but never pushed:
+      # a branch-named tag is mutable, and two branch names can normalise to the
+      # same tag, so a branch build could overwrite an image that is deployed
+      # (ISS-3965224).
       - name: Login to DockerHub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.PUBLIC_DOCKER_USERNAME }}
@@ -54,5 +45,5 @@ jobs:
         with:
           context: .
           file: Dockerfile
-          push: true
-          tags: ${{ steps.get_tags.outputs.name }}
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+          tags: ${{ github.repository }}:master-${{ github.sha }}
