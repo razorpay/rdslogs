@@ -1,4 +1,4 @@
-FROM golang:1.19.0-alpine3.16 as rdslogs
+FROM golang:1.19.0-alpine3.16@sha256:0eb08c89ab1b0c638a9fe2780f7ae3ab18f6ecda2c76b908e09eb8073912045d as rdslogs
 
 ENV GOPATH=/go
 
@@ -17,7 +17,7 @@ COPY . /go/src/github.com/razorpay/rdslogs/
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags "-w -s" -o rdslogs main.go
 
 
-FROM golang:1.19.0-alpine3.16
+FROM golang:1.19.0-alpine3.16@sha256:0eb08c89ab1b0c638a9fe2780f7ae3ab18f6ecda2c76b908e09eb8073912045d
 
 WORKDIR /app
 
